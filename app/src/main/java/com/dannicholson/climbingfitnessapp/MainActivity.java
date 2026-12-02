@@ -4,6 +4,7 @@ import android.os.Bundle;
 import android.content.Intent;
 import android.util.Log;
 import android.widget.Button;
+import android.widget.RadioGroup;
 import android.widget.TextView;
 
 import androidx.activity.EdgeToEdge;
@@ -30,6 +31,10 @@ import java.time.temporal.TemporalAdjusters;
 
 public class MainActivity extends AppCompatActivity {
 
+    // Keep complete histories so switching filters needs no database work.
+    private List<ClimbEntity> allClimbs;
+    private List<WorkoutEntity> allWorkouts;
+    private HistoryPeriod historyPeriod = HistoryPeriod.ALL;
     private TextView saveStatus;
     private TextView historyText;
     private LinearLayout historyRows;
@@ -94,7 +99,37 @@ public class MainActivity extends AppCompatActivity {
         logWorkoutButton.setOnClickListener(view ->
                 startActivity(new Intent(this, LogWorkoutActivity.class)));
 
+        // Restore the chosen filter and apply it to both lists.
+        RadioGroup filters = findViewById(R.id.historyFilters);
+        int selected = savedInstanceState == null ? R.id.filterAll
+                : savedInstanceState.getInt("historyFilter", R.id.filterAll);
+        filters.check(selected);
+        setHistoryPeriod(selected);
+        filters.setOnCheckedChangeListener((group, checkedId) -> {
+            setHistoryPeriod(checkedId);
+            refreshFilteredHistory();
+        });
 
+
+    }
+
+    // Preserve the filter when the phone rotates.
+    @Override
+    protected void onSaveInstanceState(Bundle state) {
+        state.putInt("historyFilter",
+                ((RadioGroup) findViewById(R.id.historyFilters)).getCheckedRadioButtonId());
+        super.onSaveInstanceState(state);
+    }
+
+    private void setHistoryPeriod(int checkedId) {
+        historyPeriod = checkedId == R.id.filterThisWeek ? HistoryPeriod.THIS_WEEK
+                : checkedId == R.id.filterLastWeek ? HistoryPeriod.LAST_WEEK : HistoryPeriod.ALL;
+    }
+
+    // Reuse loaded rows without changing the current filter after a save or edit.
+    private void refreshFilteredHistory() {
+        if (allClimbs != null) renderHistory(allClimbs);
+        if (allWorkouts != null) renderWorkoutHistory(allWorkouts);
     }
 
     // Refresh both histories when returning from a logging screen.
@@ -107,31 +142,29 @@ public class MainActivity extends AppCompatActivity {
 
     // Rebuild the saved-climb list after a database change.
     private void renderHistory(List<ClimbEntity> climbs) {
+        allClimbs = climbs;
         // We're rebuilding the list after a load or save.
         // Clear the old buttons so entries don't appear twice.
         historyRows.removeAllViews();
 
-        if (climbs.isEmpty()) {
-            historyText.setText("No climbs saved yet.");
-            historyText.setVisibility(View.VISIBLE);
-            return;
-        }
-
-        // Hide the empty-history message when there are climbs to display.
-        historyText.setVisibility(View.GONE);
-
+        LocalDate today = LocalDate.now();
         for (ClimbEntity climb : climbs) {
+            if (!historyPeriod.includes(climb.loggedDate, today)) continue;
             Button row = new Button(this);
             String attemptLabel = climb.attempts == 1 ? " attempt" : " attempts";
 
             row.setAllCaps(false);
-            row.setText(climb.grade + " · " + climb.attempts + attemptLabel);
+            row.setText(climb.grade + " · " + climb.attempts + attemptLabel
+                    + "\n" + formatLoggedDate(climb.loggedDate));
 
             // This button opens the row it was created for, even if
             // another climb has the same grade and number of attempts.
             row.setOnClickListener(view -> showClimbDetails(climb));
             historyRows.addView(row);
         }
+        historyText.setText(historyPeriod == HistoryPeriod.ALL ? "No climbs saved yet."
+                : historyPeriod == HistoryPeriod.THIS_WEEK ? "No climbs this week." : "No climbs last week.");
+        historyText.setVisibility(historyRows.getChildCount() == 0 ? View.VISIBLE : View.GONE);
     }
 
     // Show the selected climb with edit and delete options.
@@ -321,24 +354,22 @@ public class MainActivity extends AppCompatActivity {
 
     // Build a clickable button for each saved exercise.
     private void renderWorkoutHistory(List<WorkoutEntity> entries) {
+        allWorkouts = entries;
         // Rebuild the buttons from the latest database rows.
         workoutRows.removeAllViews();
 
-        if (entries.isEmpty()) {
-            workoutHistoryText.setText("No exercises saved yet.");
-            workoutHistoryText.setVisibility(View.VISIBLE);
-            return;
-        }
-
-        workoutHistoryText.setVisibility(View.GONE);
-
+        LocalDate today = LocalDate.now();
         for (WorkoutEntity entry : entries) {
+            if (!historyPeriod.includes(entry.loggedDate, today)) continue;
             Button row = new Button(this);
             row.setAllCaps(false);
-            row.setText(formatWorkout(entry));
+            row.setText(formatWorkout(entry) + "\n" + formatLoggedDate(entry.loggedDate));
             row.setOnClickListener(view -> showWorkoutDetails(entry));
             workoutRows.addView(row);
         }
+        workoutHistoryText.setText(historyPeriod == HistoryPeriod.ALL ? "No exercises saved yet."
+                : historyPeriod == HistoryPeriod.THIS_WEEK ? "No exercises this week." : "No exercises last week.");
+        workoutHistoryText.setVisibility(workoutRows.getChildCount() == 0 ? View.VISIBLE : View.GONE);
     }
 
     // Show the exercise name, sets, reps and weight on one line.

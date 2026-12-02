@@ -91,14 +91,14 @@ public class ClimbSaveTest {
                 .perform(scrollTo(), click());
 
         // Espresso waits for the save and screen update to finish.
-        onView(withText("V3 · 4 attempts")).perform(scrollTo()).check(matches(isDisplayed()));
+        onView(withText(org.hamcrest.Matchers.startsWith("V3 · 4 attempts\n"))).perform(scrollTo()).check(matches(isDisplayed()));
 
         // Close and open the screen to exercise its history-loading path.
         closeScreen();
         openScreen();
 
         // After reopening, the saved climb should have a tappable history row.
-        onView(withText("V3 · 4 attempts"))
+        onView(withText(org.hamcrest.Matchers.startsWith("V3 · 4 attempts\n")))
                 .perform(scrollTo(), click());
 
         // Check that tapping the row shows the details we saved.
@@ -139,11 +139,11 @@ public class ClimbSaveTest {
         onView(withId(R.id.repsInput)).perform(replaceText("5"), closeSoftKeyboard());
         onView(withId(R.id.weightInput)).perform(replaceText("7,5"), closeSoftKeyboard());
         onView(withId(R.id.saveButton)).perform(scrollTo(), click());
-        onView(withText("Pull-up · 3 × 5 · 7.5 kg")).perform(scrollTo())
+        onView(withText(org.hamcrest.Matchers.startsWith("Pull-up · 3 × 5 · 7.5 kg\n"))).perform(scrollTo())
                 .check(matches(isDisplayed()));
         closeScreen();
         openScreen();
-        onView(withText("Pull-up · 3 × 5 · 7.5 kg")).perform(scrollTo())
+        onView(withText(org.hamcrest.Matchers.startsWith("Pull-up · 3 × 5 · 7.5 kg\n"))).perform(scrollTo())
                 .check(matches(isDisplayed()));
         org.junit.Assert.assertEquals(1, database.workoutDao().getAll().size());
         org.junit.Assert.assertEquals(java.time.LocalDate.now().toString(),
@@ -196,7 +196,7 @@ public class ClimbSaveTest {
         });
         onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
         onView(withId(R.id.saveButton)).perform(scrollTo(), click());
-        onView(withText("V2 · 2 attempts")).perform(scrollTo()).check(matches(isDisplayed()));
+        onView(withText(org.hamcrest.Matchers.startsWith("V2 · 2 attempts\n"))).perform(scrollTo()).check(matches(isDisplayed()));
         org.junit.Assert.assertEquals(yesterday.toString(),
                 database.climbDao().getAll().get(0).loggedDate);
     }
@@ -209,14 +209,14 @@ public class ClimbSaveTest {
         long id = database.climbDao().insert(entry);
         closeScreen();
         openScreen();
-        onView(withText("V3 · 4 attempts")).perform(scrollTo(), click());
+        onView(withText(org.hamcrest.Matchers.startsWith("V3 · 4 attempts\n"))).perform(scrollTo(), click());
         onView(withText("Edit")).inRoot(isDialog()).perform(click());
         onView(withId(R.id.formTitle)).check(matches(withText("Edit climb")));
         onView(withId(R.id.gradeInput)).check(matches(withText("V3")));
         onView(withId(R.id.gradeInput)).perform(replaceText("V5"), closeSoftKeyboard());
         onView(withId(R.id.saveButton)).check(matches(withText("Save changes")))
                 .perform(scrollTo(), click());
-        onView(withText("V5 · 4 attempts")).perform(scrollTo()).check(matches(isDisplayed()));
+        onView(withText(org.hamcrest.Matchers.startsWith("V5 · 4 attempts\n"))).perform(scrollTo()).check(matches(isDisplayed()));
         java.util.List<ClimbEntity> rows = database.climbDao().getAll();
         org.junit.Assert.assertEquals(1, rows.size());
         org.junit.Assert.assertEquals(id, rows.get(0).id);
@@ -229,13 +229,13 @@ public class ClimbSaveTest {
         database.workoutDao().insert(new WorkoutEntity("Pull-up", 3, 5, 7.5));
         closeScreen();
         openScreen();
-        onView(withText("Pull-up · 3 × 5 · 7.5 kg")).perform(scrollTo(), click());
+        onView(withText(org.hamcrest.Matchers.startsWith("Pull-up · 3 × 5 · 7.5 kg\n"))).perform(scrollTo(), click());
         onView(withText("Edit")).inRoot(isDialog()).perform(click());
         onView(withId(R.id.formTitle)).check(matches(withText("Edit exercise")));
         onView(withId(R.id.setsInput)).check(matches(withText("3")))
                 .perform(replaceText("9"), closeSoftKeyboard());
         onView(withId(R.id.cancelButton)).perform(scrollTo(), click());
-        onView(withText("Pull-up · 3 × 5 · 7.5 kg")).perform(scrollTo())
+        onView(withText(org.hamcrest.Matchers.startsWith("Pull-up · 3 × 5 · 7.5 kg\n"))).perform(scrollTo())
                 .check(matches(isDisplayed()));
         org.junit.Assert.assertEquals(3, database.workoutDao().getAll().get(0).sets);
     }
@@ -246,17 +246,64 @@ public class ClimbSaveTest {
         long id = database.workoutDao().insert(new WorkoutEntity("Pull-up", 3, 5, 7.5));
         closeScreen();
         openScreen();
-        onView(withText("Pull-up · 3 × 5 · 7.5 kg")).perform(scrollTo(), click());
+        onView(withText(org.hamcrest.Matchers.startsWith("Pull-up · 3 × 5 · 7.5 kg\n"))).perform(scrollTo(), click());
         onView(withText("Edit")).inRoot(isDialog()).perform(click());
         onView(withId(R.id.loggedDateButton)).check(matches(withText("Date unknown — choose date")));
         onView(withId(R.id.setsInput)).perform(scrollTo(), replaceText("4"), closeSoftKeyboard());
         onView(withId(R.id.saveButton)).perform(scrollTo(), click());
-        onView(withText("Pull-up · 4 × 5 · 7.5 kg")).perform(scrollTo())
+        onView(withText(org.hamcrest.Matchers.startsWith("Pull-up · 4 × 5 · 7.5 kg\n"))).perform(scrollTo())
                 .check(matches(isDisplayed()));
         java.util.List<WorkoutEntity> rows = database.workoutDao().getAll();
         org.junit.Assert.assertEquals(1, rows.size());
         org.junit.Assert.assertEquals(id, rows.get(0).id);
         org.junit.Assert.assertNull(rows.get(0).loggedDate);
+    }
+
+    // Both histories share the filter; editing a date refreshes the selected view.
+    @Test
+    public void weekFilter_appliesToBothListsAndSurvivesEditing() {
+        java.time.LocalDate today = java.time.LocalDate.now();
+        ClimbEntity climb = new ClimbEntity("V8", 1, "");
+        climb.loggedDate = today.toString();
+        database.climbDao().insert(climb);
+        WorkoutEntity workout = new WorkoutEntity("Row", 3, 5, 0);
+        workout.loggedDate = today.minusWeeks(1).toString();
+        database.workoutDao().insert(workout);
+        closeScreen();
+        openScreen();
+        onView(withId(R.id.filterThisWeek)).perform(scrollTo(), click());
+        onView(withId(R.id.workoutHistoryText)).check(matches(withText("No exercises this week.")));
+        onView(withText(org.hamcrest.Matchers.startsWith("V8 · 1 attempt\n")))
+                .perform(scrollTo(), click());
+        onView(withText("Edit")).inRoot(isDialog()).perform(click());
+        onView(withId(R.id.loggedDateButton)).perform(scrollTo(), click());
+        java.time.LocalDate previousWeek = today.minusWeeks(1);
+        onView(androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom(
+                android.widget.DatePicker.class)).perform(new androidx.test.espresso.ViewAction() {
+            @Override public org.hamcrest.Matcher<android.view.View> getConstraints() {
+                return androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom(android.widget.DatePicker.class);
+            }
+            @Override public String getDescription() { return "Move entry to last week"; }
+            @Override public void perform(androidx.test.espresso.UiController controller, android.view.View view) {
+                ((android.widget.DatePicker) view).updateDate(previousWeek.getYear(),
+                        previousWeek.getMonthValue() - 1, previousWeek.getDayOfMonth());
+                controller.loopMainThreadUntilIdle();
+            }
+        });
+        onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
+        onView(withId(R.id.saveButton)).perform(scrollTo(), click());
+        onView(withId(R.id.filterThisWeek)).check(matches(
+                androidx.test.espresso.matcher.ViewMatchers.isChecked()));
+        onView(withId(R.id.historyText)).check(matches(withText("No climbs this week.")));
+        onView(withId(R.id.filterLastWeek)).perform(scrollTo(), click());
+        onView(withText(org.hamcrest.Matchers.startsWith("V8 · 1 attempt\n")))
+                .perform(scrollTo()).check(matches(isDisplayed()));
+        onView(withText(org.hamcrest.Matchers.startsWith("Row · 3 × 5 · 0.0 kg\n")))
+                .perform(scrollTo()).check(matches(isDisplayed()));
+        // Recreating the main screen must keep the selected period.
+        scenario.recreate();
+        onView(withId(R.id.filterLastWeek)).check(matches(
+                androidx.test.espresso.matcher.ViewMatchers.isChecked()));
     }
 
     private void openScreen() {

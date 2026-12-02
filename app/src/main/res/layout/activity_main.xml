@@ -30,6 +30,19 @@
             android:accessibilityLiveRegion="polite"
             android:layout_marginTop="8dp" />
 
+        <!-- One period selector controls both history lists. -->
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="History period" android:layout_marginTop="16dp" />
+        <RadioGroup android:id="@+id/historyFilters" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="vertical">
+            <RadioButton android:id="@+id/filterAll" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:text="All" />
+            <RadioButton android:id="@+id/filterThisWeek" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:text="This week" />
+            <RadioButton android:id="@+id/filterLastWeek" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:text="Last week" />
+        </RadioGroup>
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

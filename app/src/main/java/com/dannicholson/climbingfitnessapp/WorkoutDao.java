@@ -13,8 +13,8 @@ public interface WorkoutDao {
     @Insert
     long insert(WorkoutEntity workout);
 
-    // Show the most recently logged exercises first.
-    @Query("SELECT * FROM workouts ORDER BY id DESC")
+    // Sort by training date; undated rows come last. IDs break same-date ties.
+    @Query("SELECT * FROM workouts ORDER BY loggedDate DESC, id DESC")
     List<WorkoutEntity> getAll();
 
     @Update

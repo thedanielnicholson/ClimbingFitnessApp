@@ -73,6 +73,29 @@ public class ClimbDatabaseTest {
         assertEquals("Steep overhang", savedClimb.notes);
     }
 
+    // Backdated records sort by training date, with undated records last.
+    @Test
+    public void histories_sortDatesThenIdsAndKeepUnknownLast() {
+        String[] dates = { "2026-11-12", null, "2026-11-10", "2026-11-12" };
+        long[] climbIds = new long[4];
+        long[] workoutIds = new long[4];
+        for (int i = 0; i < dates.length; i++) {
+            ClimbEntity climb = new ClimbEntity("V3", 1, "");
+            climb.loggedDate = dates[i];
+            climbIds[i] = database.climbDao().insert(climb);
+            WorkoutEntity workout = new WorkoutEntity("Pull-up", 3, 5, 0);
+            workout.loggedDate = dates[i];
+            workoutIds[i] = database.workoutDao().insert(workout);
+        }
+        int[] order = {3, 0, 2, 1};
+        List<ClimbEntity> climbs = database.climbDao().getAll();
+        List<WorkoutEntity> workouts = database.workoutDao().getAll();
+        for (int i = 0; i < order.length; i++) {
+            assertEquals(climbIds[order[i]], climbs.get(i).id);
+            assertEquals(workoutIds[order[i]], workouts.get(i).id);
+        }
+    }
+
     private void openDatabase() {
         database = Room.databaseBuilder(
                 context,
@@ -119,7 +142,7 @@ public class ClimbDatabaseTest {
         List<ClimbEntity> climbs = repository.getAll();
         assertEquals(2, climbs.size());
 
-        // History is ordered by ID, newest first.
+        // Same-date entries are ordered by ID, newest first.
         ClimbEntity other = climbs.get(0);
         assertEquals(otherId, other.id);
         assertEquals("V3", other.grade);

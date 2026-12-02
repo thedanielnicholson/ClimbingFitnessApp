@@ -17,8 +17,8 @@ public interface ClimbDao {
     @Insert
     long insert(ClimbEntity climb);
 
-    // Read every saved climb, with the most recently inserted first.
-    @Query("SELECT * FROM climbs ORDER BY id DESC")
+    // Sort by training date; undated rows come last. IDs break same-date ties.
+    @Query("SELECT * FROM climbs ORDER BY loggedDate DESC, id DESC")
     List<ClimbEntity> getAll();
 
     // Update only the row with the selected climb's ID.
