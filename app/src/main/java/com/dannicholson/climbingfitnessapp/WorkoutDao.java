@@ -17,6 +17,13 @@ public interface WorkoutDao {
     @Query("SELECT * FROM workouts ORDER BY loggedDate DESC, id DESC")
     List<WorkoutEntity> getAll();
 
+    // Individual logs keep their existing behaviour and appear separately.
+    @Query("SELECT * FROM workouts WHERE sessionId IS NULL ORDER BY loggedDate DESC, id DESC")
+    List<WorkoutEntity> getIndividual();
+
+    @Query("SELECT * FROM workouts WHERE sessionId = :sessionId ORDER BY id")
+    List<WorkoutEntity> getForSession(long sessionId);
+
     @Update
     int update(WorkoutEntity workout);
 

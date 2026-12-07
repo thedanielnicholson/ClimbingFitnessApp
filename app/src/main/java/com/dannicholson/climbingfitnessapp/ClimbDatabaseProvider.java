@@ -31,7 +31,8 @@ public final class ClimbDatabaseProvider {
                     "climbing-fitness.db"
             ).addMigrations(
                     ClimbDatabase.MIGRATION_1_2,
-                    ClimbDatabase.MIGRATION_2_3
+                    ClimbDatabase.MIGRATION_2_3,
+                    ClimbDatabase.MIGRATION_3_4
             ).build();
         }
 

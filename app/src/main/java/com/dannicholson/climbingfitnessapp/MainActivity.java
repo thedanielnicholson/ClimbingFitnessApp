@@ -34,6 +34,10 @@ public class MainActivity extends AppCompatActivity {
     // Keep complete histories so switching filters needs no database work.
     private List<ClimbEntity> allClimbs;
     private List<WorkoutEntity> allWorkouts;
+    private List<WorkoutSessionWithExercises> allSessions;
+    private Button logSessionButton;
+    private LinearLayout sessionRows;
+    private TextView sessionHistoryText;
     private HistoryPeriod historyPeriod = HistoryPeriod.ALL;
     private TextView saveStatus;
     private TextView historyText;
@@ -92,6 +96,12 @@ public class MainActivity extends AppCompatActivity {
         logClimbButton.setOnClickListener(view ->
                 startActivity(new Intent(this, LogClimbActivity.class)));
 
+        logSessionButton = findViewById(R.id.logSessionButton);
+        sessionRows = findViewById(R.id.sessionRows);
+        sessionHistoryText = findViewById(R.id.sessionHistoryText);
+        logSessionButton.setOnClickListener(view ->
+                startActivity(new Intent(this, LogSessionActivity.class)));
+
         logWorkoutButton = findViewById(R.id.logWorkoutButton);
         workoutHistoryText = findViewById(R.id.workoutHistoryText);
         workoutRows = findViewById(R.id.workoutRows);
@@ -130,6 +140,7 @@ public class MainActivity extends AppCompatActivity {
     private void refreshFilteredHistory() {
         if (allClimbs != null) renderHistory(allClimbs);
         if (allWorkouts != null) renderWorkoutHistory(allWorkouts);
+        if (allSessions != null) renderSessionHistory(allSessions);
     }
 
     // Refresh both histories when returning from a logging screen.
@@ -138,6 +149,7 @@ public class MainActivity extends AppCompatActivity {
         super.onResume();
         runDatabaseTask(repository::getAll, "", "Could not load climbs.");
         runWorkoutTask(() -> {}, "Could not load saved exercises.");
+        runSessionTask(() -> {});
     }
 
     // Rebuild the saved-climb list after a database change.
@@ -313,7 +325,7 @@ public class MainActivity extends AppCompatActivity {
                 List<WorkoutEntity> entries = database.runInTransaction(() -> {
                     // Apply the change, then read the updated history.
                     change.run();
-                    return database.workoutDao().getAll();
+                    return database.workoutDao().getIndividual();
                 });
 
                 finishWorkoutTask(entries, null);
@@ -410,6 +422,88 @@ public class MainActivity extends AppCompatActivity {
                 .show();
     }
 
+    // Load or delete a workout without blocking the screen.
+    private void runSessionTask(Runnable change) {
+        logSessionButton.setEnabled(false);
+        databaseWork.increment();
+        databaseExecutor.execute(() -> {
+            List<WorkoutSessionWithExercises> result = null;
+            try {
+                result = database.runInTransaction(() -> {
+                    change.run();
+                    return database.workoutSessionDao().getAll();
+                });
+            } catch (Exception exception) {
+                Log.e("WorkoutSessions", "Workout operation failed", exception);
+            }
+            List<WorkoutSessionWithExercises> loaded = result;
+            runOnUiThread(() -> {
+                try {
+                    if (isFinishing() || isDestroyed()) return;
+                    if (loaded != null) renderSessionHistory(loaded);
+                    else {
+                        if (allSessions == null) sessionHistoryText.setText("Could not load workouts.");
+                        Toast.makeText(this, "Could not load or update workouts. Please try again.",
+                                Toast.LENGTH_SHORT).show();
+                    }
+                    logSessionButton.setEnabled(true);
+                } finally { databaseWork.decrement(); }
+            });
+        });
+    }
+
+    // The same date filter applies to whole workouts and individual entries.
+    private void renderSessionHistory(List<WorkoutSessionWithExercises> sessions) {
+        allSessions = sessions;
+        sessionRows.removeAllViews();
+        LocalDate today = LocalDate.now();
+        for (WorkoutSessionWithExercises workout : sessions) {
+            if (!historyPeriod.includes(workout.session.loggedDate, today)) continue;
+            Button row = new Button(this);
+            row.setAllCaps(false);
+            int count = workout.exercises.size();
+            row.setText(workout.session.name + " · " + count
+                    + (count == 1 ? " exercise" : " exercises")
+                    + "\n" + formatLoggedDate(workout.session.loggedDate));
+            row.setOnClickListener(view -> showSessionDetails(workout));
+            sessionRows.addView(row);
+        }
+        sessionHistoryText.setText(historyPeriod == HistoryPeriod.ALL ? "No workouts saved yet."
+                : historyPeriod == HistoryPeriod.THIS_WEEK ? "No workouts this week." : "No workouts last week.");
+        sessionHistoryText.setVisibility(sessionRows.getChildCount() == 0 ? View.VISIBLE : View.GONE);
+    }
+
+    // Review the exercises before editing or deleting the entire workout.
+    private void showSessionDetails(WorkoutSessionWithExercises workout) {
+        if (!logSessionButton.isEnabled()) return;
+        workout.exercises.sort(java.util.Comparator.comparingLong(entry -> entry.id));
+        StringBuilder details = new StringBuilder(formatLoggedDate(workout.session.loggedDate));
+        for (WorkoutEntity entry : workout.exercises) details.append("\n\n").append(formatWorkout(entry));
+        new AlertDialog.Builder(this)
+                .setTitle(workout.session.name)
+                .setMessage(details.toString())
+                .setPositiveButton("Close", null)
+                .setNeutralButton("Edit", (dialog, which) ->
+                        startActivity(LogSessionActivity.forEditing(this, workout)))
+                .setNegativeButton("Delete", (dialog, which) -> confirmDeleteSession(workout))
+                .show();
+    }
+
+    // Make it clear that deleting a workout also removes its exercise entries.
+    private void confirmDeleteSession(WorkoutSessionWithExercises workout) {
+        new AlertDialog.Builder(this)
+                .setTitle("Delete workout?")
+                .setMessage("Delete " + workout.session.name + " and all "
+                        + workout.exercises.size() + " of its exercise entries?")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Delete", (dialog, which) -> runSessionTask(() -> {
+                    if (database.workoutSessionDao().delete(workout.session.id) != 1) {
+                        throw new IllegalStateException("Workout no longer exists");
+                    }
+                }))
+                .show();
+    }
+
     // Turn a stored date into the phone’s local date format.
     private String formatLoggedDate(String loggedDate) {
         // Older records may have been saved before dates were added.
@@ -478,11 +572,16 @@ public class MainActivity extends AppCompatActivity {
                 monday.toString(), nextMonday.toString()
         );
 
+        // Count sessions separately; the exercise total still includes all entries.
+        int sessionCount = database.workoutSessionDao().countLoggedBetween(
+                monday.toString(), nextMonday.toString());
+
         String firstDay = formatLoggedDate(monday.toString());
         String lastDay = formatLoggedDate(nextMonday.minusDays(1).toString());
 
         return firstDay + " to " + lastDay
                 + "\n\nClimbs logged: " + climbCount
+                + "\nWorkouts logged: " + sessionCount
                 + "\nExercises logged: " + exerciseCount;
     }
 }

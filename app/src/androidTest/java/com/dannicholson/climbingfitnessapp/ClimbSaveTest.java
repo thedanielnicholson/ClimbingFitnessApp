@@ -306,6 +306,44 @@ public class ClimbSaveTest {
                 androidx.test.espresso.matcher.ViewMatchers.isChecked()));
     }
 
+    // Save a two-exercise workout, reopen it, then check its summary totals.
+    @Test public void sessionForm_savesAndReopensMultipleExercises() {
+        onView(withId(R.id.logSessionButton)).perform(scrollTo(), click());
+        onView(withId(R.id.sessionNameInput)).perform(replaceText("Pull day"), closeSoftKeyboard());
+        fillSessionExercise(0, "Pull-up", "3", "5", "7.5");
+        onView(withId(R.id.addSessionExerciseButton)).perform(scrollTo(), click());
+        fillSessionExercise(1, "Row", "4", "8", "20");
+        // The action button stays visible below the scrolling fields.
+        onView(withId(R.id.saveButton)).check(matches(isDisplayed())).perform(click());
+        onView(withText(org.hamcrest.Matchers.startsWith("Pull day · 2 exercises\n")))
+                .perform(scrollTo()).check(matches(isDisplayed()));
+        closeScreen();
+        openScreen();
+        onView(withText(org.hamcrest.Matchers.startsWith("Pull day · 2 exercises\n")))
+                .perform(scrollTo(), click());
+        onView(withText("Edit")).inRoot(isDialog()).perform(click());
+        onView(withId(R.id.sessionNameInput)).check(matches(withText("Pull day")));
+        onView(androidx.test.espresso.matcher.ViewMatchers.withTagValue(org.hamcrest.Matchers.is((Object) "exercise1")))
+                .check(matches(withText("Row")));
+        onView(withId(R.id.sessionNameInput)).perform(scrollTo(), replaceText("Discard this"), closeSoftKeyboard());
+        // The action button stays visible below the scrolling fields.
+        onView(withId(R.id.cancelButton)).check(matches(isDisplayed())).perform(click());
+        onView(withId(R.id.weeklySummaryButton)).perform(scrollTo(), click());
+        onView(withText(containsString("Workouts logged: 1\nExercises logged: 2")))
+                .inRoot(isDialog()).check(matches(isDisplayed()));
+    }
+
+    // Tags distinguish the repeated inputs without relying on their screen position.
+    private void fillSessionExercise(int row, String name, String sets, String reps, String weight) {
+        String[] keys = {"exercise", "sets", "reps", "weight"};
+        String[] values = {name, sets, reps, weight};
+        for (int i = 0; i < keys.length; i++) {
+            onView(androidx.test.espresso.matcher.ViewMatchers.withTagValue(
+                    org.hamcrest.Matchers.is((Object) (keys[i] + row))))
+                    .perform(scrollTo(), replaceText(values[i]), closeSoftKeyboard());
+        }
+    }
+
     private void openScreen() {
         scenario = ActivityScenario.launch(MainActivity.class);
 

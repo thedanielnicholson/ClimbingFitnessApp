@@ -20,6 +20,8 @@
 
         <Button android:id="@+id/logClimbButton" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:text="Log climb" />
+        <Button android:id="@+id/logSessionButton" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:text="Log workout" />
         <Button android:id="@+id/logWorkoutButton" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:text="Log exercise" />
 
@@ -65,11 +67,20 @@
             android:layout_height="wrap_content"
             android:orientation="vertical" />
 
+        <!-- Whole workouts appear separately from individual exercise logs. -->
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="16dp" android:text="Saved workouts"
+            android:textSize="24sp" android:textStyle="bold" />
+        <TextView android:id="@+id/sessionHistoryText" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:text="Loading workouts..." />
+        <LinearLayout android:id="@+id/sessionRows" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="vertical" />
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="Saved exercises"
+            android:text="Individual exercises"
             android:textSize="24sp"
             android:textStyle="bold" />
 
