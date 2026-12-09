@@ -2,6 +2,7 @@ package com.dannicholson.climbingfitnessapp;
 
 import androidx.room.Dao;
 import androidx.room.Insert;
+import androidx.room.Update;
 import androidx.room.Query;
 
 import java.util.List;
@@ -20,6 +21,17 @@ public interface ClimbDao {
     // Sort by training date; undated rows come last. IDs break same-date ties.
     @Query("SELECT * FROM climbs ORDER BY loggedDate DESC, id DESC")
     List<ClimbEntity> getAll();
+
+    // Keep individual climbs separate from grouped sessions in history.
+    @Query("SELECT * FROM climbs WHERE sessionId IS NULL ORDER BY loggedDate DESC, id DESC")
+    List<ClimbEntity> getIndividual();
+
+    @Query("SELECT * FROM climbs WHERE sessionId = :sessionId ORDER BY id")
+    List<ClimbEntity> getForSession(long sessionId);
+
+    // Session editing keeps each existing climb's ID.
+    @Update
+    int updateEntry(ClimbEntity climb);
 
     // Update only the row with the selected climb's ID.
     @Query("UPDATE climbs SET grade = :grade, attempts = :attempts, "

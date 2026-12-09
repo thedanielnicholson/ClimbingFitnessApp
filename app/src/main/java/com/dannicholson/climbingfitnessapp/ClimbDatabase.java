@@ -7,8 +7,8 @@ import androidx.room.migration.Migration;
 import androidx.sqlite.db.SupportSQLiteDatabase;
 
 @Database(
-        entities = {ClimbEntity.class, WorkoutEntity.class, WorkoutSessionEntity.class},
-        version = 4,
+        entities = {ClimbEntity.class, WorkoutEntity.class, WorkoutSessionEntity.class, ClimbingSessionEntity.class},
+        version = 5,
         exportSchema = false
 )
 public abstract class ClimbDatabase extends RoomDatabase {
@@ -49,6 +49,21 @@ public abstract class ClimbDatabase extends RoomDatabase {
             database.execSQL("CREATE INDEX index_workouts_sessionId ON workouts(sessionId)");
         }
     };
+
+    public static final Migration MIGRATION_4_5 = new Migration(4, 5) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase database) {
+            // Preserve every existing climb as an individual entry.
+            database.execSQL("CREATE TABLE climbing_sessions (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, name TEXT NOT NULL, loggedDate TEXT NOT NULL)");
+            database.execSQL("CREATE TABLE climbs_new (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, grade TEXT, attempts INTEGER NOT NULL, notes TEXT, loggedDate TEXT, sessionId INTEGER, FOREIGN KEY(sessionId) REFERENCES climbing_sessions(id) ON UPDATE NO ACTION ON DELETE CASCADE)");
+            database.execSQL("INSERT INTO climbs_new (id, grade, attempts, notes, loggedDate) SELECT id, grade, attempts, notes, loggedDate FROM climbs");
+            database.execSQL("DROP TABLE climbs");
+            database.execSQL("ALTER TABLE climbs_new RENAME TO climbs");
+            database.execSQL("CREATE INDEX index_climbs_sessionId ON climbs(sessionId)");
+        }
+    };
+
+    public abstract ClimbingSessionDao climbingSessionDao();
 
     public abstract WorkoutSessionDao workoutSessionDao();
 

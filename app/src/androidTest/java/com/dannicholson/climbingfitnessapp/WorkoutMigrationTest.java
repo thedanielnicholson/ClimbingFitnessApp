@@ -32,7 +32,7 @@ public class WorkoutMigrationTest {
                 old.setVersion(3);
             }
             ClimbDatabase upgraded = Room.databaseBuilder(context, ClimbDatabase.class, file)
-                    .addMigrations(ClimbDatabase.MIGRATION_3_4).build();
+                    .addMigrations(ClimbDatabase.MIGRATION_3_4, ClimbDatabase.MIGRATION_4_5).build();
             try {
                 assertEquals(7L, upgraded.climbDao().getAll().get(0).id);
                 assertEquals("2026-11-10", upgraded.climbDao().getAll().get(0).loggedDate);
@@ -74,7 +74,8 @@ public class WorkoutMigrationTest {
             ).addMigrations(
                     ClimbDatabase.MIGRATION_1_2,
                     ClimbDatabase.MIGRATION_2_3,
-                    ClimbDatabase.MIGRATION_3_4
+                    ClimbDatabase.MIGRATION_3_4,
+                    ClimbDatabase.MIGRATION_4_5
             ).build();
 
             try {

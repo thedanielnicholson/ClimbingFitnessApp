@@ -32,7 +32,8 @@ public final class ClimbDatabaseProvider {
             ).addMigrations(
                     ClimbDatabase.MIGRATION_1_2,
                     ClimbDatabase.MIGRATION_2_3,
-                    ClimbDatabase.MIGRATION_3_4
+                    ClimbDatabase.MIGRATION_3_4,
+                    ClimbDatabase.MIGRATION_4_5
             ).build();
         }
 
